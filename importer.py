@@ -6,6 +6,7 @@ from mathutils import Vector, Matrix, Euler, Quaternion
 from math import radians
 import numpy as np
 from time import perf_counter, time
+from bpy_extras import anim_utils
 from bpy_extras.io_utils import ImportHelper
 from .ccs_lib.ccsAnimation import *
 from .ccs_lib.ccsStream import *
@@ -689,6 +690,34 @@ class importCCS:
 
         self.collection.objects.link(obj)
 
+    def ccs_skinning_fallback(self, meshdata, model):
+        local_pos_0 = []
+        local_pos_1 = []
+        weights_0 = []
+        weights_1 = []
+        bone_idx_0 = []
+        bone_idx_1 = []
+        local_normals_0 = []
+        local_normals_1 = []
+
+        for mesh in model.meshes:
+            V = mesh.vertices["positions"].shape[0]
+            pos   = mesh.vertices["positions"]     # (V,4,3)
+            nrm   = mesh.vertices["normals"]       # (V,4,3)
+            bids  = mesh.vertices["boneIDs"]       # (V,4)
+            wts   = mesh.vertices["weights"]       # (V,4)
+            for i in range(V):
+                local_pos_0.append(pos[i][0])
+                local_pos_1.append(pos[i][1])
+                weights_0.append(wts[i][0])
+                weights_1.append(wts[i][1])
+                bone_idx_0.append(bids[i][0])
+                bone_idx_1.append(bids[i][1])
+                local_normals_0.append(nrm[i][0])
+                local_normals_1.append(nrm[i][1])
+
+        self.storeBoneSkinAttributes(meshdata, np.array(local_pos_0).ravel(), np.array(local_pos_1).ravel(), np.array(bone_idx_0), np.array(bone_idx_1), np.array(weights_0), np.array(weights_1), np.array(local_normals_0).ravel(), np.array(local_normals_1).ravel())
+
 
     def makeModels(self, model, clump, parentBone):
         model_name =  parentBone.replace("OBJ_", "MDL_")
@@ -774,20 +803,26 @@ class importCCS:
                     matIndex = mat_slot.slot_index
 
                 #meshdata = self.makeMeshSingleWeight(meshdata, mesh, parent, bone_indices, matIndex, normals) 
-                self.makeMeshMultiWeight(bm, model, mesh, bone_indices, lookupNames, matIndex, normals, clump, vgroup_layer, uv_layer, color_layer, vCount)                       
+                self.makeMeshMultiWeight(meshdata, bm, model, mesh, bone_indices, lookupNames, matIndex, normals, clump, vgroup_layer, uv_layer, color_layer, vCount)                       
                 vCount = len(bm.verts)
             
             bm.to_mesh(meshdata)
             bm.free()
             
             meshdata.normals_split_custom_set_from_vertices(normals)
-
             self.collection.objects.link(obj)
             obj.parent = armature
-
-            #add armature modifier
-            armature_modifier = obj.modifiers.new(name = f'{armature.name}', type = 'ARMATURE')
-            armature_modifier.object = armature
+            
+            
+            if self.ccsf.header.Version <= 0x0110:
+                self.ccs_skinning_fallback(meshdata, model)
+                self.applyLocalBoneSkinning(obj, armature)
+            else:
+            
+                
+                #add armature modifier
+                armature_modifier = obj.modifiers.new(name = f'{armature.name}', type = 'ARMATURE')
+                armature_modifier.object = armature
 
         elif model.meshCount > 0 and model.modelType & 2:
                 for mesh in model.meshes:
@@ -973,6 +1008,194 @@ class importCCS:
             
         return mat
 
+    def buildBoneLookupGroup(self, armatureObj: bpy.types.Object) -> bpy.types.NodeTree:
+        """Creates an organized node group mapping a bone index to its Pose Matrix"""
+        groupName = f"BonePoseLookup_{armatureObj.name}"
+        if groupName in bpy.data.node_groups:
+            bpy.data.node_groups.remove(bpy.data.node_groups[groupName])
+
+        ng = bpy.data.node_groups.new(groupName, 'GeometryNodeTree')
+        ng.interface.new_socket(name="Bone Index", in_out='INPUT', socket_type='NodeSocketInt')
+        ng.interface.new_socket(name="Pose Matrix", in_out='OUTPUT', socket_type='NodeSocketMatrix')
+
+        nodes = ng.nodes
+        links = ng.links
+
+        inNode = nodes.new('NodeGroupInput')
+        inNode.location = (-400, 0)
+
+        out_node = nodes.new('NodeGroupOutput')
+        out_node.location = (450, 0)
+
+        switch = nodes.new('GeometryNodeIndexSwitch')
+        switch.data_type = 'MATRIX'
+        switch.location = (200, 0)
+        links.new(inNode.outputs[0], switch.inputs["Index"])
+
+        bones = armatureObj.data.bones
+        for idx, bone in enumerate(bones):
+            switch.index_switch_items.new()
+            sInput = switch.inputs[idx + 1]
+            b_info = nodes.new('GeometryNodeBoneInfo')
+            b_info.label = bone.name
+            b_info.location = (-100, -idx * 140)
+            b_info.inputs["Armature"].default_value = armatureObj
+            b_info.inputs["Bone Name"].default_value = bone.name
+            links.new(b_info.outputs["Pose"], sInput)
+
+        links.new(switch.outputs["Output"], out_node.inputs[0])
+        return ng
+
+    def applyLocalBoneSkinning(self, meshObj: bpy.types.Object, armatureObj: bpy.types.Object):
+        """Adds and configures an organized 2-weight local-bone-space geometry node setup"""
+        lookupGroup = self.buildBoneLookupGroup(armatureObj)
+
+        mod = meshObj.modifiers.new(name="LocalBoneSkinning", type='NODES')
+        ng = bpy.data.node_groups.new(f"LocalSkin_{meshObj.name}", "GeometryNodeTree")
+        ng.interface.new_socket(name="Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
+        ng.interface.new_socket(name="Geometry", in_out='OUTPUT', socket_type='NodeSocketGeometry')
+        mod.node_group = ng
+
+        nodes = ng.nodes
+        links = ng.links
+
+        inNode = nodes.new('NodeGroupInput')
+        inNode.location = (120, 200)
+
+        setPos = nodes.new('GeometryNodeSetPosition')
+        setPos.location = (350, 200)
+
+        outNode = nodes.new('NodeGroupOutput')
+        outNode.location = (850, 200)
+
+        setNorm = nodes.new('GeometryNodeSetMeshNormal')
+        setNorm.mode = 'FREE'
+        setNorm.domain = 'POINT'
+        setNorm.location = (600, 200)
+
+        links.new(inNode.outputs[0], setPos.inputs["Geometry"])
+        links.new(setPos.outputs[0], setNorm.inputs[0])
+        links.new(setNorm.outputs[0], outNode.inputs[0])
+
+        def buildInfluenceBranch(slot: int, yOffset: float):
+            attrPos = nodes.new('GeometryNodeInputNamedAttribute')
+            attrPos.data_type = 'FLOAT_VECTOR'
+            attrPos.label = f"local_pos_{slot}"
+            attrPos.location = (-600, yOffset)
+            attrPos.inputs["Name"].default_value = f"local_pos_{slot}"
+
+            attrIdx = nodes.new('GeometryNodeInputNamedAttribute')
+            attrIdx.data_type = 'INT'
+            attrIdx.label = f"bone_idx_{slot}"
+            attrIdx.location = (-600, yOffset - 130)
+            attrIdx.inputs["Name"].default_value = f"bone_idx_{slot}"
+
+            attrW = nodes.new('GeometryNodeInputNamedAttribute')
+            attrW.data_type = 'FLOAT'
+            attrW.label = f"weight_{slot}"
+            attrW.location = (-350, yOffset - 220)
+            attrW.inputs["Name"].default_value = f"weight_{slot}"
+
+            lookup = nodes.new('GeometryNodeGroup')
+            lookup.node_tree = lookupGroup
+            lookup.location = (-350, yOffset - 100)
+
+            xform = nodes.new('FunctionNodeTransformPoint')
+            xform.location = (-100, yOffset)
+
+            scale = nodes.new('ShaderNodeVectorMath')
+            scale.operation = 'SCALE'
+            scale.location = (120, yOffset - 60)
+
+            links.new(attrIdx.outputs["Attribute"], lookup.inputs[0])
+            links.new(attrPos.outputs["Attribute"], xform.inputs["Vector"])
+            links.new(lookup.outputs[0], xform.inputs["Transform"])
+            links.new(xform.outputs["Vector"], scale.inputs[0])
+            links.new(attrW.outputs["Attribute"], scale.inputs["Scale"])
+            return scale.outputs["Vector"]
+
+        def buildNormalBranch(slot: int, y_offset: float):
+            attrNorm = nodes.new('GeometryNodeInputNamedAttribute')
+            attrNorm.data_type = 'FLOAT_VECTOR'
+            attrNorm.label = f"local_norm_{slot}"
+            attrNorm.location = (-600, y_offset)
+            attrNorm.inputs["Name"].default_value = f"local_normal_{slot}"
+
+            attrIdx = nodes.new('GeometryNodeInputNamedAttribute')
+            attrIdx.data_type = 'INT'
+            attrIdx.label = f"bone_idx_{slot}"
+            attrIdx.location = (-600, y_offset - 130)
+            attrIdx.inputs["Name"].default_value = f"bone_idx_{slot}"
+
+            attrW = nodes.new('GeometryNodeInputNamedAttribute')
+            attrW.data_type = 'FLOAT'
+            attrW.label = f"weight_{slot}"
+            attrW.location = (-350, y_offset - 220)
+            attrW.inputs["Name"].default_value = f"weight_{slot}"
+
+            lookup = nodes.new('GeometryNodeGroup')
+            lookup.node_tree = lookupGroup
+            lookup.location = (-350, y_offset - 100)
+
+            xformDir = nodes.new('FunctionNodeTransformDirection')
+            xformDir.location = (-100, y_offset)
+
+            scale = nodes.new('ShaderNodeVectorMath')
+            scale.operation = 'SCALE'
+            scale.location = (120, y_offset - 60)
+
+            links.new(attrIdx.outputs["Attribute"], lookup.inputs[0])
+            links.new(attrNorm.outputs["Attribute"], xformDir.inputs[0])
+            links.new(lookup.outputs[0], xformDir.inputs[1])
+            links.new(xformDir.outputs[0], scale.inputs[0])
+            links.new(attrW.outputs["Attribute"], scale.inputs["Scale"])
+            return scale.outputs["Vector"]
+
+        vec0 = buildInfluenceBranch(0, 250)
+        vec1 = buildInfluenceBranch(1, -100)
+
+        addVec = nodes.new('ShaderNodeVectorMath')
+        addVec.operation = 'ADD'
+        addVec.location = (350, -20)
+        links.new(vec0, addVec.inputs[0])
+        links.new(vec1, addVec.inputs[1])
+
+        links.new(addVec.outputs["Vector"], setPos.inputs["Position"])
+
+        norm0 = buildNormalBranch(0, -450)
+        norm1 = buildNormalBranch(1, -800)
+
+        addNorm = nodes.new('ShaderNodeVectorMath')
+        addNorm.operation = 'ADD'
+        addNorm.location = (350, -650)
+        links.new(norm0, addNorm.inputs[0])
+        links.new(norm1, addNorm.inputs[1])
+
+        normalize = nodes.new('ShaderNodeVectorMath')
+        normalize.operation = 'NORMALIZE'
+        normalize.location = (500, -620)
+        links.new(addNorm.outputs["Vector"], normalize.inputs[0])
+
+        normInput = next(s for s in setNorm.inputs if s.type == 'VECTOR')
+        links.new(normalize.outputs["Vector"], normInput)
+
+    def storeBoneSkinAttributes(self, mesh, local_pos_0: np.ndarray, local_pos_1: np.ndarray, bone_idx_0: np.ndarray, bone_idx_1: np.ndarray, weight_0: np.ndarray, weight_1: np.ndarray, normal_0: np.ndarray, normal_1: np.ndarray):
+        def setAttr(name, attrType, propName, data):
+            if name in mesh.attributes:
+                mesh.attributes.remove(mesh.attributes[name])
+            attr = mesh.attributes.new(name=name, type=attrType, domain="POINT")
+            attr.data.foreach_set(propName, data.ravel())
+
+        setAttr("local_pos_0", "FLOAT_VECTOR", "vector", local_pos_0.astype(np.float32))
+        setAttr("local_pos_1", "FLOAT_VECTOR", "vector", local_pos_1.astype(np.float32))
+        setAttr("bone_idx_0", "INT", "value", bone_idx_0.astype(np.int32))
+        setAttr("bone_idx_1", "INT", "value", bone_idx_1.astype(np.int32))
+        setAttr("weight_0", "FLOAT", "value", weight_0.astype(np.float32))
+        setAttr("weight_1", "FLOAT", "value", weight_1.astype(np.float32))
+        setAttr("local_normal_0", "FLOAT_VECTOR", "vector", normal_0.astype(np.float32))
+        setAttr("local_normal_1", "FLOAT_VECTOR", "vector", normal_1.astype(np.float32))
+
+
 
     def makeMeshSingleWeight(self, bm, mesh_np, parent, boneIndices, matIndex,
                                 normals_out, uv_layer, color_layer, vgroup_layer, vCount):
@@ -982,8 +1205,12 @@ class importCCS:
         uvs   = mesh_np.vertices.get("UV", None)        # (V,2) or None
         cols  = mesh_np.vertices.get("color", None)     # (V,4) u8 or None
 
+        local_pos_0 = []
+
+
         # parent transform (rigid)
-        M4 = Matrix(parent["matrix"])
+        pm = [parent["matrix"][0:3], parent["matrix"][4:7], parent["matrix"][8:11], parent["matrix"][12:15]]
+        M4 = Matrix(pm)
         R3 = M4.to_3x3()
 
         # vertex group index for this bone
@@ -995,7 +1222,7 @@ class importCCS:
             vp = M4 @ Vector(pos0[i])
             vn = R3 @ Vector(nrm0[i])
 
-            v = bm.verts.new(vp)
+            v = bm.verts.new(vp.xyz)
             v[vgroup_layer][boneID] = 1.0
 
             normals_out.append(vn.normalized())
@@ -1112,7 +1339,7 @@ class importCCS:
         meshdata.normals_split_custom_set_from_vertices(normals)
         return meshdata
 
-    def makeMeshMultiWeight(self, bm, model, mesh_np, bone_indices, lookupNames, matIndex, normals_out,
+    def makeMeshMultiWeight(self, meshdata, bm, model, mesh_np, bone_indices, lookupNames, matIndex, normals_out,
                             clump, vgroup_layer, uv_layer, color_layer, vCount):
 
         if not model.lookupList:
@@ -1120,6 +1347,7 @@ class importCCS:
         else:   
             bones = [clump.bones[clump.boneIndices[i]] for i in model.lookupList]
 
+        
         
         boneNameDict = {b.name: b for b in clump.bones.values()}
 
@@ -1130,6 +1358,7 @@ class importCCS:
         wts   = mesh_np.vertices["weights"]       # (V,4)
         uvs   = mesh_np.vertices["UV"]            # (V,2)
         flags = mesh_np.vertices["triangleFlags"]  # (V,)
+
 
         # 2) Cache bone matrices/rotations once
         if lookupNames:
@@ -1153,6 +1382,8 @@ class importCCS:
             ids = bids[i]
             ws  = wts[i]
             p4  = pos[i]
+
+
 
             # accumulate skinned position
             acc = Vector((0.0, 0.0, 0.0))
@@ -1230,6 +1461,8 @@ class importCCS:
 
                 # flip direction for next emitted face
                 direction *= -1
+
+        
         
         #clean up the mesh
         #bmesh.ops.remove_doubles(bm, verts= bm.verts, dist= 0.000001)
@@ -1411,8 +1644,10 @@ class importCCS:
                 bloc = Vector(bone["original_coords"][0]) * 0.01
                 brot = Quaternion(bone["rotation_quat"])
                 bscale = Vector(bone["original_coords"][2])
-    
-                group_name = action.groups.new(name = posebone.name).name
+                channelbag = anim_utils.action_get_channelbag_for_slot(action, slot)
+                group_name = channelbag.groups.new(posebone.name).name
+
+                #group_name = action.groups.new(name = posebone.name).name
     
                 if self.swap_names:
                     if ccsAnmObj.name.find(source) != -1:
@@ -1665,7 +1900,8 @@ class importCCS:
                     sourceModelBlender.animation_data_create()
                     sourceModelBlender.animation_data.action = action
                     
-                    fcurves = action.fcurves
+                    channelbag = self.getOrCreateChannelbag(action, slot)
+                    #fcurves = action.fcurves
                     
                     for target in anim.morphs[morphF].keys():
                         #check if the source model has a shape key for this target
@@ -1686,7 +1922,8 @@ class importCCS:
                                 
                                 morph_values = {f: [1 - anim.morphs[morphF][target][f][0]] for f in anim.morphs[morphF][target].keys()}
                                 
-                                self.insertFrames_old(fcurves, targetShapeKey.name, data_path, morph_values, 1)
+                                #self.insertFrames_old(fcurves, targetShapeKey.name, data_path, morph_values, 1)
+                                self.insertFrames(channelbag, targetShapeKey.name, data_path, morph_values, 1)
                     #except:
                     #    print(f"Error at {targetShapeKey.name}")
 
@@ -1790,8 +2027,9 @@ class importCCS:
                 scene_manager = bpy.context.scene.ccs_manager
                 
                 #group_name = scene_action.groups.new(name = f"Ambient").name
-                group_name = action.groups.new(name = f"{anim.name}_AMBIENT").name
-                
+                #group_name = action.groups.new(name = f"{anim.name}_AMBIENT").name
+                group_name = f"{anim.name}_AMBIENT"
+
                 ambient_color = {}
                 for frame, values in ambient.items():
                     ambient_color[frame] = [c / 255 for c in values]
@@ -1806,8 +2044,8 @@ class importCCS:
 
             lightObject = self.collection.objects.get(light)
 
-            group_name = action.groups.new(name = light).name
-
+            #group_name = action.groups.new(name = light).name
+            group_name = light
             if lightObject:
                 for lightChunk in self.ccsf.sortedChunks["Light"]:
                     if lightObject.name == lightChunk.name:

@@ -346,6 +346,9 @@ class objectController(BrStruct):
         writeVector(br, self.scales, self.ctrlFlags >> 6, currentFrame)
         writeFloat(br, self.opacity, self.ctrlFlags >> 9, currentFrame)
 
+    def items(self):
+        return ()
+
     def finalize(self, chunks):
         self.object = chunks[self.objectIndex]
 
