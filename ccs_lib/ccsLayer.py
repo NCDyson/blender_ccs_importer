@@ -1,7 +1,17 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
+    
 class ccsLayer(BrStruct):
-
+    name: str
+    type: str
+    path: str
+    index: int
+    entryCount: int
+    #layers: list[tuple[int, int]]
+    
     def __init__(self):
         self.name = ''
         self.type = 'Layer'

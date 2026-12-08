@@ -175,6 +175,12 @@ class ccsFile(BrStruct):
 
 
 class ccsHeader(BrStruct):
+    Type: int
+    Size: int
+    Magic: str
+    Version: int
+    TotalChunkCount: int
+
     def __init__(self):
         self.Type = None
 
@@ -200,8 +206,14 @@ class ccsHeader(BrStruct):
         br.write_uint32(1)
         br.write_uint32(0)
 
-
 class ccsIndex(BrStruct):
+    ccs_type: int
+    Size: int
+    PathsCount: int
+    NamesCount: int
+    Paths: list[str]
+    Names: list[tuple[str, int]]
+
     def __br_read__(self, br: BinaryReader):
         self.ccs_type = br.read_uint32() & 0xFFFF
         assert self.ccs_type == CCSTypes.IndexTable.value
@@ -230,8 +242,16 @@ class ccsIndex(BrStruct):
             br.write_str_fixed(name, 30)
             br.write_uint16(self.Paths.index(path))
 
-
 class ccsChunk(BrStruct):
+    index: int
+    name: str
+    type: int
+    path: str
+    object: ccsObject
+    clump: ccsClump
+    parent: 'ccsChunk'
+
+
     def __init__(self, index = 0, name = "", type = "", path = ""):
         self.index = index
         self.name = name
@@ -241,14 +261,14 @@ class ccsChunk(BrStruct):
         self.clump = None
         self.parent = self
     
-    def __br_read__(self, br: BinaryReader, indexTable, size, version, chunkType):
+    def __br_read__(self, br: BinaryReader, indexTable: ccsIndex, size: int, version: int, chunkType: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
         self.data = br.read_bytes(size - 4)
         self.type = chunkType
 
-    def __br_write__(self, br: BinaryReader, version):
+    def __br_write__(self, br: BinaryReader, version: int):
         br.write_uint32(self.index)
         br.write_bytes(self.data)
         #print(f'Write self.data: {self.data}')
@@ -258,7 +278,7 @@ class ccsChunk(BrStruct):
         pass
 
 
-def readCCS(filePath):
+def readCCS(filePath: str):
     time = perf_counter()
     with open(filePath, "rb") as f:
         fileBytes = f.read()

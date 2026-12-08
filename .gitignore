@@ -167,3 +167,4 @@ materials/ccsMaterial.blend1
 ExtractPCM.py
 .gitignore
 ccsTextureDumper.py
+.vscode/settings.json

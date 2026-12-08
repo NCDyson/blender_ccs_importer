@@ -3,7 +3,19 @@ import struct
 from .ccsTypes import CCSTypes, ccsDict
 from collections import defaultdict
 import numpy as np
-def anmChunkReader(self, br: BinaryReader, indexTable, version):
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .ccs import ccsIndex
+    from .ccsAnimation import ccsAnimation
+    from .ccsObject import ccsObject
+    from .ccsCamera import ccsCamera
+    from .ccsMaterial import ccsMaterial
+    from .ccsMorph import ccsMorph
+    from .ccsLight import ccsLight
+    
+
+def anmChunkReader(self: 'ccsAnimation', br: BinaryReader, indexTable: 'ccsIndex', version):
     current_frame = 0
     self.cameras = defaultdict(dict)
     self.objects = defaultdict(dict)
@@ -50,8 +62,8 @@ def anmChunkReader(self, br: BinaryReader, indexTable, version):
         self.morphControllers.append(br.read_struct(morphController, None, current_frame))
 
     def read_morph_frame():
-        morph_f = br.read_struct(morphFrame, None, current_frame, indexTable)
-        morph_f_morph = self.morphs[morph_f.morph]
+        morph_f: morphFrame = br.read_struct(morphFrame, None, current_frame, indexTable)
+        morph_f_morph = self.morphs[morph_f.morphName]
         for morph_t, value in morph_f.morphTargets.items():
             morph_f_morph[morph_t][morph_f.frame] = [1 - value]
 
@@ -317,8 +329,17 @@ def write_frameChunk(br: BinaryReader, frame_data, frame_type, current_frame):
      # write current_frame to Chunk
     br.write_bytes(bytes(afChunk_buf.buffer()))
 
-
 class objectController(BrStruct):
+    object: 'ccsObject'
+    objectIndex: int
+    ctrlFlags: int
+    positions: dict[int, tuple[float, float, float]]
+    rotationsEuler: dict[int, tuple[float, float, float]]
+    rotationsQuat: dict[int, tuple[float, float, float, float]]
+    scales: dict[int, tuple[float, float, float]]
+    opacity: dict[int, float]
+    frameData: dict
+
     def __init__(self):
         self.object = None
         self.positions = {}
@@ -328,7 +349,7 @@ class objectController(BrStruct):
         self.opacity = {}
         self.frameData = {}
 
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         self.objectIndex = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
         self.positions = readVector(br, self.positions, self.ctrlFlags, currentFrame)
@@ -354,6 +375,14 @@ class objectController(BrStruct):
 
 
 class cameraController(BrStruct):
+    cameraIndex: int
+    ctrlFlags: int
+    camera: 'ccsCamera'
+    positions: dict[int, tuple[float, float, float]]
+    rotationsEuler: dict[int, tuple[float, float, float]]
+    rotationsQuat: dict[int, tuple[float, float, float, float]]
+    FOV: dict[int, float]
+
     def __init__(self):
         self.camera = None
         self.positions = {}
@@ -361,7 +390,7 @@ class cameraController(BrStruct):
         self.rotationsQuat = {}
         self.FOV = {}
 
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         self.cameraIndex = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
         self.positions = readVector(br, self.positions, self.ctrlFlags, currentFrame)
@@ -382,6 +411,14 @@ class cameraController(BrStruct):
 
 
 class materialController(BrStruct):
+    material: 'ccsMaterial'
+    offsetX: dict[int, float]
+    offsetY: dict[int, float]
+    scaleX: dict[int, float]
+    scaleY: dict[int, float]
+    float_4: dict[int, float]
+    float_5: dict[int, float]
+
     def __init__(self):
         self.material = None
         self.offsetX = {}
@@ -391,7 +428,7 @@ class materialController(BrStruct):
         self.float_4 = {}
         self.float_5 = {}
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.ctrlFlags = br.read_uint32()
@@ -416,6 +453,17 @@ class materialController(BrStruct):
         self.material = chunks[self.index]
 
 class materialFrame(BrStruct):
+    material: 'ccsMaterial'
+    frame: int
+    offsetX: float
+    offsetY: float
+    scaleX: float
+    scaleY: float
+    index: int
+    name: str
+    ctrlFlags: int
+
+
     def __init__(self):
         self.material = None
         self.frame = 0
@@ -424,7 +472,7 @@ class materialFrame(BrStruct):
         self.scaleX = 0
         self.scaleY = 0
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable, version):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.ctrlFlags = br.read_uint32()
@@ -451,12 +499,20 @@ class materialFrame(BrStruct):
 
 
 class morphController(BrStruct):
+    morph: 'ccsMorph'
+    target: None
+    morphTargets: list['morphTarget']
+
+    morphIndex: int
+    targetsCount: int
+
+
     def __init__(self):
         self.morph = None
         self.target = None
         self.morphTargets = []
 
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         self.morphIndex = br.read_uint32()
         self.targetsCount = br.read_uint32()
         self.morphTargets = br.read_struct(morphTarget, self.targetsCount, currentFrame)
@@ -471,7 +527,11 @@ class morphController(BrStruct):
         self.morph = chunks.get(self.morphIndex)
 
 class morphTarget(BrStruct):
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    index: int
+    ctrlFlags: int
+    values: dict[int, float]
+
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         morphValues = {}
         self.index = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
@@ -483,15 +543,22 @@ class morphTarget(BrStruct):
         writeFloat(br, self.values, self.ctrlFlags, currentFrame)
 
 class morphFrame(BrStruct):
+    morphIndex: int
+    morphName: str
+    target: None
+    frame: int
+    targetsCount: int
+    morphTargets: dict[str, float]
+
     def __init__(self):
-        self.morph = None
+        self.morphName = None
         self.target = None
         self.frame = 0
         self.morphTargets = {}
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.morphIndex = br.read_uint32()
-        self.morph = indexTable.Names[self.morphIndex][0]
+        self.morphName = indexTable.Names[self.morphIndex][0]
         self.targetsCount = br.read_uint32()
         self.morphTargets = {indexTable.Names[br.read_uint32()][0]: br.read_float32() for _ in range(self.targetsCount)}
         self.frame = currentFrame
@@ -501,10 +568,11 @@ class morphFrame(BrStruct):
 
 
 class frame(BrStruct):
+    index: int
     def __init__(self):
         self.index = 0
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.index = br.read_int32()
 
     def __br_write__(self, br: BinaryReader, currentFrame):
@@ -515,6 +583,17 @@ class frame(BrStruct):
 
 
 class objectFrame(BrStruct):
+    frame: int
+    objectIndex: int
+    object: 'ccsObject'
+    name: str
+    ctrlFlags: int
+    position: list[float]
+    rotation: list[float]
+    scale: list[float]
+    has_model: int
+    opacity: float
+
     def __init__(self):
         self.frame = 0
         self.objectIndex = 0
@@ -527,7 +606,7 @@ class objectFrame(BrStruct):
         self.has_model = 0
         self.opacity = 1
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.objectIndex = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
         self.name = indexTable.Names[self.objectIndex][0]
@@ -592,6 +671,15 @@ class objectFrame(BrStruct):
 
 
 class cameraFrame(BrStruct):
+    frame: int
+    camera: 'ccsCamera'
+    name: str
+    position: list[float]
+    rotation: list[float]
+    fov: float
+
+    index: int
+    ctrlFlags: int
     def __init__(self):
         self.frame = 0
         self.camera = None
@@ -600,7 +688,7 @@ class cameraFrame(BrStruct):
         self.rotation = [0, 0, 0]
         self.fov = 45
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.index = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
@@ -628,13 +716,18 @@ class cameraFrame(BrStruct):
 
 
 class shadowFrame(BrStruct):
+    shadowObject: None
+    position: list[float]
+    color: list[int]
+    frame: int
+    index: int
     def __init__(self):
         self.shadowObject = None
         self.position = (0, 0, 0)
         self.color = (0, 0, 0, 1)
         self.frame = 0
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.index = br.read_uint32()
         self.position = br.read_float32(3)
         self.color = br.read_uint8(4)
@@ -645,6 +738,13 @@ class shadowFrame(BrStruct):
 
 
 class distantLightController(BrStruct):
+    lightObject: 'ccsLight'
+    lightIndex: int
+    rotationsEuler: dict[int, tuple[float, float, float]]
+    rotationsQuat: dict[int, tuple[float, float, float, float]]
+    color: dict[int, tuple[int, int, int, int]]
+    intensity: dict[int, float]
+
     def __init__(self):
         self.lightObject = None
         self.rotationsEuler = {}
@@ -652,7 +752,7 @@ class distantLightController(BrStruct):
         self.color = {}
         self.intensity = {}
 
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         self.lightIndex = br.read_uint32()
         self.ctrlFlags = br.read_uint32()
         self.rotationsEuler = readRotationEuler(br, self.rotationsEuler, self.ctrlFlags >> 3, currentFrame)
@@ -673,6 +773,15 @@ class distantLightController(BrStruct):
         print(f"distantLightController: {self.lightObject.name}, index: {self.lightIndex}")
 
 class distantLightFrame(BrStruct):
+    lightIndex: int
+    lightObject: 'ccsLight'
+    rotation: tuple[float, float, float]
+    color: tuple[int, int, int, int]
+    intensity: float
+    frame: int
+    name: str
+    flags: int
+
     def __init__(self):
         self.lightIndex = 0
         self.lightObject = None
@@ -681,7 +790,7 @@ class distantLightFrame(BrStruct):
         self.intensity = 1
         self.frame = 0
 
-    def __br_read__(self, br: BinaryReader, currentFrame, indexTable):
+    def __br_read__(self, br: BinaryReader, currentFrame: int, indexTable: 'ccsIndex'):
         self.lightIndex = br.read_uint32()
         self.lightObject = indexTable.Names[self.lightIndex][0]
         self.name = indexTable.Names[self.lightIndex][0]
@@ -709,6 +818,9 @@ class distantLightFrame(BrStruct):
 
 
 class ambientFrame(BrStruct):
+    frame: int
+    color: tuple[int, int, int, int]
+
     def __init__(self):
         self.color = (128, 128, 128, 255)
         self.frame = 0
@@ -719,6 +831,13 @@ class ambientFrame(BrStruct):
 
 
 class noteFrame(BrStruct):
+    frame: int
+    objectIndex: int
+    object: 'ccsObject'
+    name:  str
+    unk1: int
+    unk2: int
+
     def __init__(self):
         self.frame = 0
         self.objectIndex = 0
@@ -743,6 +862,21 @@ class noteFrame(BrStruct):
 
 
 class directLightController(BrStruct):
+    lightObject: 'ccsLight'
+    position: dict[int, tuple[float, float, float]]
+    rotationsEuler: dict[int, tuple[float, float, float]]
+    rotationsQuat: dict[int, tuple[float, float, float, float]]
+    color: dict[int, tuple[int, int, int, int]]
+    float_0: dict[int, float]
+    float_1: dict[int, float]
+    float_2: dict[int, float]
+    float_3: dict[int, float]
+    float_4: dict[int, float]
+
+    lightIndex: int
+    ctrlFlags: int
+
+
     def __init__(self):
         self.lightObject = None
         self.position = {}         # positions ?
@@ -786,6 +920,13 @@ class directLightController(BrStruct):
         print(f"directLightController: {self.lightObject.name}, index: {self.lightIndex}")
 
 class directLightFrame(BrStruct):
+    frame: int
+    lightIndex: int
+    lightObject: 'ccsLight'
+    position: tuple[float, float, float]
+    rotation: tuple[float, float, float]
+    color: tuple[int, int, int, int]
+
     def __init__(self):
         self.frame = 0
         self.lightIndex = 0
@@ -811,6 +952,19 @@ class directLightFrame(BrStruct):
 
 
 class spotLightController(BrStruct):
+    lightObject: 'ccsLight'
+    position: dict[int, tuple[float, float, float, float]]
+    rotationsEuler: dict[int, tuple[float, float, float]]
+    rotationsQuat: dict[int, tuple[float, float, float, float]]
+    color: dict[int, tuple[int, int, int, int]]
+    float_0: dict[int, float]
+    float_1: dict[int, float]
+    float_2: dict[int, float]
+    float_3: dict[int, float]
+    float_4: dict[int, float]
+    lightIndex: int
+    ctrlFlags: int
+
     def __init__(self):
         self.lightObject = None
         self.position = {}
@@ -854,6 +1008,15 @@ class spotLightController(BrStruct):
 
 
 class omniLightController(BrStruct):
+    lightIndex: int
+    ctrlFlags: int
+    lightObject: 'ccsLight'
+    position: dict[int, tuple[float, float, float]]
+    color: dict[int, tuple[float, float, float]]
+    intensity: dict[int, float]
+    radiusInner: dict[int, float]
+    radiusOuter: dict[int, float]
+
     def __init__(self):
         self.lightIndex = 0
         self.ctrlFlags = 0
@@ -887,6 +1050,16 @@ class omniLightController(BrStruct):
         print(f"omniLightController: {self.lightObject.name}, index: {self.lightIndex}")
 
 class omniLightFrame(BrStruct):
+    frame: int
+    lightIndex: int
+    flags: int
+    lightObject: 'ccsLight'
+    position: tuple[float, float, float]
+    color: tuple[int, int, int, int]
+    intensity: float
+    radiusInner: float
+    radiusOuter: float
+
     def __init__(self):
         self.frame = 0
         self.lightIndex = 0
@@ -925,6 +1098,13 @@ class omniLightFrame(BrStruct):
 
 
 class celShadeFrame(BrStruct):
+    frame: int
+    index: int
+    celShadeParam: None
+    name: str
+    flags: int
+    floats: tuple[float, float]
+
     def __init__(self):
         self.frame = 0
         self.index = 0
@@ -981,7 +1161,7 @@ class fBSBlurFrame(BrStruct):
         self.fBSBlurParam = chunks[self.index]
 
 
-def readVector(br: BinaryReader, vectorFrames, ctrlFlags, currentFrame):
+def readVector(br: BinaryReader, vectorFrames: dict[int, tuple[float, float, float]], ctrlFlags: int, currentFrame: int):
     if ctrlFlags & 7 == 2:
         frameCount = br.read_uint32()
         #vectorFrames = {br.read_int32(): br.read_float32(3) for _ in range(frameCount)}
@@ -1004,7 +1184,7 @@ def writeVector(br: BinaryReader, vectorFrames, ctrlFlags, currentFrame):
     return
 
 
-def readRotationEuler(br: BinaryReader, rotationFrames, ctrlFlags, currentFrame):
+def readRotationEuler(br: BinaryReader, rotationFrames: dict[int, tuple[float, float, float]], ctrlFlags: int, currentFrame: int):
     if ctrlFlags & 7 == 2:
         frameCount = br.read_uint32()
         rotationFrames = np.frombuffer(br.read_bytes(frameCount * 16), dtype=[('frame', 'i4'), ('x', 'f4'), ('y', 'f4'), ('z', 'f4')])
@@ -1025,7 +1205,7 @@ def writeRotationEuler(br: BinaryReader, rotationFrames, ctrlFlags, currentFrame
     return
 
 
-def readRotationQuat(br: BinaryReader, rotationFrames, ctrlFlags, currentFrame):
+def readRotationQuat(br: BinaryReader, rotationFrames: dict[int, tuple[float, float, float, float]], ctrlFlags: int, currentFrame: int):
     if ctrlFlags & 7 == 4:
         frameCount = br.read_uint32()
         rotationFrames = np.frombuffer(br.read_bytes(frameCount * 20), dtype=[('frame', 'i4'), ('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('w', 'f4')])
@@ -1041,7 +1221,7 @@ def writeRotationQuat(br: BinaryReader, rotationFrames, ctrlFlags, currentFrame)
     return
 
 
-def readFloat(br: BinaryReader, floatFrames, ctrlFlags, currentFrame):
+def readFloat(br: BinaryReader, floatFrames: dict[int, float], ctrlFlags: int, currentFrame: int):
     if ctrlFlags & 7 == 2:
         frameCount = br.read_uint32()
         floatFrames = np.frombuffer(br.read_bytes(frameCount * 8), dtype=[('frame', 'i4'), ('value', 'f4')])
@@ -1062,7 +1242,7 @@ def writeFloat(br: BinaryReader, floatFrames, ctrlFlags, currentFrame):
     return
 
 
-def readColor(br: BinaryReader, colorFrames, ctrlFlags, currentFrame):
+def readColor(br: BinaryReader, colorFrames: dict[int, tuple[int, int, int, int]], ctrlFlags: int, currentFrame: int):
     if ctrlFlags & 7 == 2:
         frameCount = br.read_uint32()
         colorFrames = np.frombuffer(br.read_bytes(frameCount * 8), dtype=[('frame', 'i4'), ('r', 'u1'), ('g', 'u1'), ('b', 'u1'), ('a', 'u1')])
@@ -1084,11 +1264,13 @@ def writeColor(br: BinaryReader, colorFrames, ctrlFlags, currentFrame):
 
 
 class PCMFrame(BrStruct):
+    frame: int
+    data: bytes
     def __init__(self):
         self.frame = 0
         self.data = b""
 
-    def __br_read__(self, br: BinaryReader, currentFrame):
+    def __br_read__(self, br: BinaryReader, currentFrame: int):
         self.frame = currentFrame
         self.index = br.read_uint32()
         self.count = br.read_uint16()

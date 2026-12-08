@@ -1,7 +1,25 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
+    
 
 class ccsObject(BrStruct):
+    index: int
+    name: str
+    path: str
+    type: str
+    parent: 'ccsObject'
+    parentIndex: int
+    model: 'ccsModel'
+    modelIndex: int
+    shadow: 'ccsModel'
+    shadowIndex: int
+    clump: 'ccsClump'
+    extra: None
+    extraIndex: int
+
     def __init__(self):
         self.index = 0
         self.name = ''
@@ -13,7 +31,7 @@ class ccsObject(BrStruct):
         self.extra = None
         self.clump = None
 
-    def __br_read__(self, br: BinaryReader, indexTable, version: int):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -38,6 +56,22 @@ class ccsObject(BrStruct):
 
 
 class ccsExternalObject(BrStruct):
+    index: int
+    name: str
+    path: str
+    type: str
+    parent: None
+    object: 'ccsObject'
+    model: 'ccsModel'
+    clump: 'ccsClump'
+
+    referencedParentIndex: int
+    referencedParentName: str
+
+    referencedObjectIndex: int
+    referencedObjectName: str
+
+
     def __init__(self) -> None:
         super().__init__()
         self.index = 0
@@ -49,7 +83,7 @@ class ccsExternalObject(BrStruct):
         self.model = None
         self.clump = None
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -74,6 +108,15 @@ class ccsExternalObject(BrStruct):
 
 
 class ccsAnmObject(BrStruct):
+    index: int
+    name: str
+    path: str
+    type: str
+    parentIndex: int
+    modelIndex: int
+    layerIndex: int
+    extraIndex: int
+
     def __init__(self) -> None:
         super().__init__()
         self.index = 0
@@ -85,7 +128,7 @@ class ccsAnmObject(BrStruct):
         self.layerIndex = 0
         self.extraIndex = 0
 
-    def __br_read__(self, br: BinaryReader, indexTable, version: int):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]

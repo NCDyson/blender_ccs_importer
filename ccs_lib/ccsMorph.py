@@ -1,14 +1,23 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
+    
 
 class ccsMorph(BrStruct):
+    name: str
+    type: str
+    path: str
+    target: 'ccsModel'
+
     def __init__(self):
         self.name = ''
         self.type = "Morph"
         self.path = ''
         self.target = None
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -17,7 +26,7 @@ class ccsMorph(BrStruct):
         self.targetName = indexTable.Names[self.targetIndex][0]
         self.targetPath = indexTable.Names[self.targetIndex][1]
 
-    def __br_write__(self, br: BinaryReader, version):
+    def __br_write__(self, br: BinaryReader, version: int):
         br.write_uint32(self.index)
         br.write_uint32(self.target.index)
 

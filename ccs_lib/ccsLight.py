@@ -2,6 +2,13 @@ from .utils.PyBinaryReader.binary_reader import *
 from enum import Enum
 
 class ccsLight(BrStruct):
+    index: int
+    name: str
+    path: str
+    type: str
+    lightType: 'lightType'
+    unk: int
+
     def __init__(self) -> None:
         super().__init__()
         self.index = 0

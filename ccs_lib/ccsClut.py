@@ -1,7 +1,23 @@
 from .utils.PyBinaryReader.binary_reader import *
 import numpy as np
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsClut(BrStruct):
+    name: str
+    type: str
+    path: str
+    blitGroup: int
+    colorCount: int
+    paletteData: np.ndarray[np.uint16]
+    index: int
+    unk1: int
+    unk2: int
+    unk3: int
+    alphaFlag: int
+    paletteData: list[int]
     def __init__(self):
         self.name = ''
         self.type = "Clut"
@@ -10,7 +26,7 @@ class ccsClut(BrStruct):
         self.colorCount = 0
         self.paletteData = []
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]

@@ -2,6 +2,46 @@ from .ccsTexture import ccsTexture
 from .utils.PyBinaryReader.binary_reader import *
 
 class ccsMaterial(BrStruct):
+    name: str
+    textureIndex: int
+    textureName: str
+    alternativeName: str
+    type: str
+    path: str
+    alpha: float
+    offsetX: float
+    offsetY: float
+    scaleX: float
+    scaleY: float
+    texture: ccsTexture
+    textureN: ccsTexture
+    textureS: ccsTexture
+    textureM: ccsTexture
+    version: int
+    useCharaShader: bool
+    forceOutputColor: list[int]
+    cullMode: int        
+    ambientColor: list[int]
+    textureNormIndex: int
+    normalStrength: float
+    useSpecular: int
+    debugSpecular: int
+    textureSpecIndex: int
+    specularStrength: float
+    specularShininess: float
+    textureMultiIndex: int
+    mTex_blendMode: int
+    MultiTexParam_unk1: int
+    # mTex_uvModes: 0=UVs, 1=UV from Reflection view, 2=UV from view pos, 3=UV from world normal, 4=UV from world pos
+    mTex_uvMode: int   
+    MultiTexParam_unk3: int
+    mTexUV_scaleX: float
+    mTexUV_scaleY: float
+    mTexUV_offsetX: float
+    mTexUV_offsetY: float
+    mTexUV_speed: list[float]
+    EmissionColor: list[int]
+
     def __init__(self):
         self.name = ''
         self.textureName = ''

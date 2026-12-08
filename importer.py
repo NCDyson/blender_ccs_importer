@@ -13,45 +13,52 @@ from .ccs_lib.ccsStream import *
 import os, zlib
 import cProfile
 import pstats
+
 def _xfbin_available():
     try:
         from . import XFBIN_AVAILABLE
         return XFBIN_AVAILABLE
     except ImportError:
         return False
+
+_INTERP_ENUM = {
+    item.identifier: item.value
+    for item in bpy.types.Keyframe.bl_rna.properties['interpolation'].enum_items
+}
+
 class ccsObjectProperties(bpy.types.PropertyGroup):
     name: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     path: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     parent: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     clump: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     model: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     shadow: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     layer: StringProperty(
         name="",
         default=""
-    ) # type: ignore
+    ) # pyright: ignore[reportInvalidTypeForm] # type: ignore
 
 
 class ccsPropertyGroup(bpy.types.PropertyGroup):
-    objects: CollectionProperty(type= ccsObjectProperties) # type: ignore
+    objects: CollectionProperty(type= ccsObjectProperties) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     
     def add_object(self, chunk, clumpName):
         blenderChunk = bpy.context.scene.ccs_importer.objects.get(chunk.name, self.objects.add())
@@ -66,34 +73,34 @@ class CCS_IMPORTER_OT_IMPORT(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.ccs"
 
 
-    files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'}) # type: ignore
-    directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'}) # type: ignore
-    filter_glob: StringProperty(default="*.ccs", options={"HIDDEN"}) # type: ignore
+    files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    filter_glob: StringProperty(default="*.ccs", options={"HIDDEN"}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
     filename_ext = ".ccs"
-    filepath: StringProperty(subtype='FILE_PATH') # type: ignore
+    filepath: StringProperty(subtype='FILE_PATH') # pyright: ignore[reportInvalidTypeForm] # type: ignore
 
-    swap_names: BoolProperty(name = "Swap Character Code", default = False) # type: ignore
-    source_name: StringProperty(name= "Source Name") # type: ignore
-    target_name: StringProperty(name = "Target Name") # type: ignore
-    use_target_skeleton: BoolProperty(name = "Select a target skeleton") #type: ignore
-    target_skeleton: StringProperty(name = "Target Armature") #type: ignore
-    slice_name: BoolProperty(name = "Slice Names", default = False) #type: ignore
-    slice_count: IntProperty(name = "Slice Count", default = 0) #type: ignore
-    import_shadow: BoolProperty(name = "Import Shadow Meshes", default = False) #type: ignore
-    find_missing_chunks: BoolProperty(name = "Find Missing Chunks", default = False) #type: ignore
-    import_models: BoolProperty(name = "Import Models", default = True) #type: ignore
-    import_animations: BoolProperty(name = "Import Animations", default = True) #type: ignore
-    import_morphs: BoolProperty(name = "Import Morphs", default = True) #type: ignore
-    import_cameras: BoolProperty(name = "Import Cameras", default = True) #type: ignore
-    import_all_textures: BoolProperty(name = "Import All textures", default = True) #type: ignore
-    import_stream: BoolProperty(name = "Import Scenes (Stream Chunks)", default = True) #type: ignore
-    import_lights: BoolProperty(name = "Import Lights", default = True) #type: ignore
-    import_effects: BoolProperty(name = "Import Effects", default = True) #type: ignore
-    effects_track_camera: BoolProperty(name = "Effects tack to (Deafult_Camera)", default = False) #type: ignore
-    import_hitMesh: BoolProperty(name = "Import Hit Meshes", default = True) #type: ignore
+    swap_names: BoolProperty(name = "Swap Character Code", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    source_name: StringProperty(name= "Source Name") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    target_name: StringProperty(name = "Target Name") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    use_target_skeleton: BoolProperty(name = "Select a target skeleton") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    target_skeleton: StringProperty(name = "Target Armature") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    slice_name: BoolProperty(name = "Slice Names", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    slice_count: IntProperty(name = "Slice Count", default = 0) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_shadow: BoolProperty(name = "Import Shadow Meshes", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    find_missing_chunks: BoolProperty(name = "Find Missing Chunks", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_models: BoolProperty(name = "Import Models", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_animations: BoolProperty(name = "Import Animations", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_morphs: BoolProperty(name = "Import Morphs", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_cameras: BoolProperty(name = "Import Cameras", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_all_textures: BoolProperty(name = "Import All textures", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_stream: BoolProperty(name = "Import Scenes (Stream Chunks)", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_lights: BoolProperty(name = "Import Lights", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_effects: BoolProperty(name = "Import Effects", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    effects_track_camera: BoolProperty(name = "Effects tack to (Deafult_Camera)", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_hitMesh: BoolProperty(name = "Import Hit Meshes", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
 
     
-    def execute(self, context):
+    def execute(self, context: bpy.types.Context):
 
         start_time = time()
         '''profiler = cProfile.Profile()
@@ -152,7 +159,7 @@ class CCS_IMPORTER_OT_IMPORT(bpy.types.Operator, ImportHelper):
 
         return {'FINISHED'}
 
-    def draw(self, context):
+    def draw(self, context: bpy.types.Context):
         layout = self.layout
 
         row = layout.row()
@@ -227,32 +234,32 @@ class DropCCS(Operator):
     bl_idname = "import_scene.drop_ccs"
     bl_label = "Import CCS"
 
-    files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'}) # type: ignore
-    directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'}) # type: ignore
-    filter_glob: StringProperty(default="*.ccs", options={"HIDDEN"}) # type: ignore
-    index: IntProperty(name="Index") # type: ignore
-    swap_names: BoolProperty(name = "Swap Character Code", default = False) # type: ignore
-    source_name: StringProperty(name= "Source Name") # type: ignore
-    target_name: StringProperty(name = "Target Name") # type: ignore
-    use_target_skeleton: BoolProperty(name = "Select a target skeleton") #type: ignore
-    target_skeleton: StringProperty(name = "Target Armature") #type: ignore
-    slice_name: BoolProperty(name = "Slice Names", default = False) #type: ignore
-    slice_count: IntProperty(name = "Slice Count", default = 0) #type: ignore
-    import_shadow: BoolProperty(name = "Import Shadow Meshes", default = False) #type: ignore
-    find_missing_chunks: BoolProperty(name = "Find Missing Chunks", default = False) #type: ignore
-    import_models: BoolProperty(name = "Import Models", default = True) #type: ignore
-    import_animations: BoolProperty(name = "Import Animations", default = True) #type: ignore
-    import_morphs: BoolProperty(name = "Import Morphs", default = True) #type: ignore
-    import_cameras: BoolProperty(name = "Import Cameras", default = True) #type: ignore
-    import_all_textures: BoolProperty(name = "Import All textures", default = True) #type: ignore
-    import_stream: BoolProperty(name = "Import Scenes (Stream Chunks)", default = True) #type: ignore
-    import_lights: BoolProperty(name = "Import Lights", default = True) #type: ignore
-    import_effects: BoolProperty(name = "Import Effects", default = True) #type: ignore
-    effects_track_camera: BoolProperty(name = "Effects tack to (Deafult_Camera)", default = False) #type: ignore
-    import_hitMesh: BoolProperty(name = "Import Hit Meshes", default = True) #type: ignore
+    files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    filter_glob: StringProperty(default="*.ccs", options={"HIDDEN"}) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    index: IntProperty(name="Index") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    swap_names: BoolProperty(name = "Swap Character Code", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    source_name: StringProperty(name= "Source Name") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    target_name: StringProperty(name = "Target Name") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    use_target_skeleton: BoolProperty(name = "Select a target skeleton") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    target_skeleton: StringProperty(name = "Target Armature") # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    slice_name: BoolProperty(name = "Slice Names", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    slice_count: IntProperty(name = "Slice Count", default = 0) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_shadow: BoolProperty(name = "Import Shadow Meshes", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    find_missing_chunks: BoolProperty(name = "Find Missing Chunks", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_models: BoolProperty(name = "Import Models", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_animations: BoolProperty(name = "Import Animations", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_morphs: BoolProperty(name = "Import Morphs", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_cameras: BoolProperty(name = "Import Cameras", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_all_textures: BoolProperty(name = "Import All textures", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_stream: BoolProperty(name = "Import Scenes (Stream Chunks)", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_lights: BoolProperty(name = "Import Lights", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_effects: BoolProperty(name = "Import Effects", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    effects_track_camera: BoolProperty(name = "Effects tack to (Deafult_Camera)", default = False) # pyright: ignore[reportInvalidTypeForm] # type: ignore
+    import_hitMesh: BoolProperty(name = "Import Hit Meshes", default = True) # pyright: ignore[reportInvalidTypeForm] # type: ignore
 
     
-    def execute(self, context):
+    def execute(self, context: bpy.types.Context):
 
         start_time = time()
 
@@ -311,7 +318,7 @@ class CCS_FH_import(bpy.types.FileHandler):
     bl_file_extensions = ".ccs"
 
     @classmethod
-    def poll_drop(cls, context):
+    def poll_drop(cls, context: bpy.types.Context):
         return (context.area and context.area.type == 'VIEW_3D')
     
     def draw():
@@ -327,8 +334,7 @@ class importCCS:
         
         self.ccsf: ccsFile = ccsfile
         
-
-    def read(self, context):
+    def read(self, context: bpy.types.Context):
         
         self.collection = bpy.data.collections.new(self.ccsf.name)
         self.emptiesCollection = bpy.data.collections.new(f"{self.ccsf.name} Empties")
@@ -341,7 +347,8 @@ class importCCS:
             bpy.context.collection.children.link(ccs_manager_collection)
         else:
             ccs_manager_collection = bpy.data.collections.get("CCS Scene Manager")
-        
+
+        ccs_manager: bpy.types.Object
         if not bpy.data.objects.get("CCS Scene Manager"):
             #create an empty object for CCS Scene Manager
             ccs_manager = bpy.data.objects.new("CCS Scene Manager", None)
@@ -443,11 +450,13 @@ class importCCS:
         
         if self.import_effects:
             #Effects
+            effChunk: ccsEffect
             for effChunk in self.ccsf.sortedChunks["Effect"]:
-                effectClump = bpy.data.objects.get(effChunk.clump.name) if effChunk.clump else None      
+                effectClump: ccsClump = bpy.data.objects.get(effChunk.clump.name) if effChunk.clump else None      
                 if not effectClump:
                     if effChunk.AnmObject.parent.type == "ExternalObject":
                         #for extChunk in self.ccsf.sortedChunks["ExternalObject"]:
+                        objChunk: ccsObject
                         for objChunk in self.ccsf.sortedChunks["Object"]:
                             if effChunk.AnmObject.parent.name == objChunk.name:
                                 if effChunk.model:
@@ -573,6 +582,7 @@ class importCCS:
 
         if self.import_animations:
             #Animations
+            anm: ccsAnimation
             for anm in self.ccsf.sortedChunks["Animation"]:
                 #print(f'anm.name {anm.name}')
                 self.makeAction(anm)
@@ -583,8 +593,7 @@ class importCCS:
             if streamChunk.frameCount > 1:
                 self.makeAction(streamChunk)
 
-
-    def makeEffects(self, model, effClump, objClump, parentBone):
+    def makeEffects(self, model: ccsModel, effClump: ccsClump, objClump: ccsClump, parentBone: str):
         
         #create camera for effects camera helper
         if self.effects_track_camera:
@@ -717,7 +726,6 @@ class importCCS:
                 local_normals_1.append(nrm[i][1])
 
         self.storeBoneSkinAttributes(meshdata, np.array(local_pos_0).ravel(), np.array(local_pos_1).ravel(), np.array(bone_idx_0), np.array(bone_idx_1), np.array(weights_0), np.array(weights_1), np.array(local_normals_0).ravel(), np.array(local_normals_1).ravel())
-
 
     def makeModels(self, model, clump, parentBone):
         model_name =  parentBone.replace("OBJ_", "MDL_")
@@ -941,7 +949,6 @@ class importCCS:
                     obj.parent = armature
 
                     self.collection.objects.link(obj)
-
 
     def makeMaterial(self, model, mesh):
         ccs_material = mesh.material
@@ -1191,11 +1198,12 @@ class importCCS:
         setAttr("bone_idx_0", "INT", "value", bone_idx_0.astype(np.int32))
         setAttr("bone_idx_1", "INT", "value", bone_idx_1.astype(np.int32))
         setAttr("weight_0", "FLOAT", "value", weight_0.astype(np.float32))
+        for i in range(len(weight_1)):
+            #there ends up being some issues with the weights not equaling 1.0 exactly, which can cause issues when moved from origin...
+            weight_1[i] = 1.0 - weight_0[i]
         setAttr("weight_1", "FLOAT", "value", weight_1.astype(np.float32))
         setAttr("local_normal_0", "FLOAT_VECTOR", "vector", normal_0.astype(np.float32))
         setAttr("local_normal_1", "FLOAT_VECTOR", "vector", normal_1.astype(np.float32))
-
-
 
     def makeMeshSingleWeight(self, bm, mesh_np, parent, boneIndices, matIndex,
                                 normals_out, uv_layer, color_layer, vgroup_layer, vCount):
@@ -1261,7 +1269,6 @@ class importCCS:
 
                 # flip for next face
                 direction *= -1
-
 
     def makeMeshTriList(self, meshdata, model, mesh, bone_indices, parent_clump):
         bm = bmesh.new()
@@ -1467,8 +1474,7 @@ class importCCS:
         #clean up the mesh
         #bmesh.ops.remove_doubles(bm, verts= bm.verts, dist= 0.000001)
 
-
-    def makeClump(self, cmp):
+    def makeClump(self, cmp: ccsClump):
         armname = cmp.name
 
         clump = bpy.data.armatures.new(armname)
@@ -1510,8 +1516,7 @@ class importCCS:
         
         bpy.ops.object.editmode_toggle()
 
-
-    def updateClump(self, cmp, armature):
+    def updateClump(self, cmp: ccsClump, armature: bpy.types.Armature):
         armname = cmp.name
 
         armature_object = self.collection.objects.get(armature.name)
@@ -1556,8 +1561,7 @@ class importCCS:
         
         bpy.ops.object.mode_set(mode = 'OBJECT')
     
-
-    def makeAction(self, anim):
+    def makeAction(self, anim: ccsAnimation):
         action = bpy.data.actions.new(anim.name)
         
         #create a layer
@@ -1579,6 +1583,7 @@ class importCCS:
         bpy.context.scene.animation_data.action_slot = xfbin_scene_action_slot
         xfbin_scene_channelbag = None  # default to None
         if _xfbin_available():
+            xfbin_manager = scene.xfbin_scene
             xfbin_scene_action_slot = action.slots.new(id_type='SCENE', name="XFBIN_Scene")
             bpy.context.scene.animation_data.action_slot = xfbin_scene_action_slot
             xfbin_scene_channelbag = self.getOrCreateChannelbag(action, xfbin_scene_action_slot)
@@ -1801,9 +1806,9 @@ class importCCS:
             if not posebone:
                 continue
             
-            group_name = action.groups.new(name = posebone.name).name
+            group_name = posebone.name #action.groups.new(name = posebone.name).name
 
-            bone_path = f'pose.bones["{group_name}"]'
+            bone_path = f'pose.bones["{posebone.name}"]'
             
             #attempt to apply the animation to a model that matches a bone name
             target_model = bpy.data.objects.get(obj.replace('OBJ_', 'MDL_'))
@@ -1981,7 +1986,7 @@ class importCCS:
         for cam in anim.cameras.keys():
             cameraObject = self.collection.objects.get(cam)
 
-            group_name = action.groups.new(name = cam).name
+            group_name = cam #action.groups.new(name = cam).name
 
             if cameraObject:
                 #create a separate action for each camera
@@ -2077,10 +2082,10 @@ class importCCS:
                             data_path = f'{"rotation_euler"}'
                             self.insertFrames(channelbag, group_name, data_path, rotations, 3)
                         
-                            data_path = f'{"ccs_manager.lightdir_intensity"}'
+                            data_path = f'{f"ccs_manager.{group_name}.lightdir_intensity"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, energy, 1)
                             
-                            data_path = f'{"ccs_manager.lightdir_color"}'
+                            data_path = f'{f"ccs_manager.{group_name}.lightdir_color"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, color, 4)
                             
                             
@@ -2123,22 +2128,22 @@ class importCCS:
                                 radOuter[frame] = [rado]
                                 scales[frame] =  Vector((rado * 2, rado * 2, rado * 2)) * 0.01
 
-                            data_path = f'{"location"}'
+                            data_path = f'{group_name}.{".location"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, locations, 3)
                             
-                            data_path = f'{"lightomni_color"}'
+                            data_path = f'{group_name}.{"lightomni_color"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, color, 4)
                         
-                            data_path = f'{"lightomni_intensity"}'
+                            data_path = f'{group_name}.{"lightomni_intensity"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, energy, 1)
 
-                            data_path = f'{"lightomni_range_inner"}'
+                            data_path = f'{group_name}.{"lightomni_range_inner"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, radInner, 1)
 
-                            data_path = f'{"lightomni_range_outer"}'
+                            data_path = f'{group_name}.{"lightomni_range_outer"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, radOuter, 1)
 
-                            data_path = f'{"scale"}'
+                            data_path = f'{group_name}.{"scale"}'
                             self.insertFrames(scene_channelbag, group_name, data_path, scales, 3)
                             
                             
@@ -2169,9 +2174,6 @@ class importCCS:
                 #we'll try to find the material in the scene manager
                 scene = bpy.context.scene
                 manager = scene.ccs_manager
-                xfbin_manager = scene.xfbin_scene
-
-                
 
                 offsetX_value = blender_mat["uvOffset"][0]
                 offsetY_value = blender_mat["uvOffset"][1]
@@ -2332,9 +2334,7 @@ class importCCS:
                         self.insertMaterialFrames(xfbin_scene_channelbag, group_name, data_path, scalesX, 0)
                         self.insertMaterialFrames(xfbin_scene_channelbag, group_name, data_path, scalesY, 1)
 
-
-
-    def makeEffectAction(self, effChunk):
+    def makeEffectAction(self, effChunk: ccsEffect):
         action = bpy.data.actions.new(effChunk.name)
         mat = effChunk.model.mesh.material
         #print(f"mat {mat.name}")
@@ -2369,7 +2369,6 @@ class importCCS:
             self.insertMaterialFrames(material_action.fcurves, group_name, data_path, offsetsX, 0)
             self.insertMaterialFrames(material_action.fcurves, group_name, data_path, offsetsY, 1)
 
-
     def makeEffCamera(self):
         if not bpy.data.objects.get("Deafult_Camera"):
             camera = bpy.data.cameras.new(name="Deafult_Camera")
@@ -2387,7 +2386,6 @@ class importCCS:
                 track_constraint.target = cameraObj
                 track_constraint.track_axis = 'TRACK_Z'
                 track_constraint.up_axis = 'UP_Y'
-
 
     def makeEffCamConstraint(self, effect):
         
@@ -2409,8 +2407,7 @@ class importCCS:
         
         bpy.context.view_layer.update()
         helper_constraint.inverse_matrix = effect.matrix_parent_inverse.copy()
-    
-    
+       
     def convertEulerRotation(self, keyframes, brot):
         #Rotations Euler
         rotations = {}
@@ -2428,7 +2425,6 @@ class importCCS:
         
         return rotations
     
-
     def convertQuaternionRotation(self, keyframes, brot):
         rotations = {}
         startQuat = brot
@@ -2443,7 +2439,6 @@ class importCCS:
             startQuat = endQuat
 
         return rotations
-
 
     def convertVectorLocation(self, keyframes, bloc, brot):
         #locations = {frame : ((Vector(loc) * 0.01) - bloc) for frame, loc in keyframes}
@@ -2528,6 +2523,7 @@ class importCCS:
             if len(fc.keyframe_points) > 1:
                 for kp in fc.keyframe_points[:-1]:
                     kp.interpolation = interpolation
+
     def insertFrames(self, channelbag, group_name, data_path, values, values_count, interpolation='LINEAR'):
         if not len(values):
             return
@@ -2539,6 +2535,9 @@ class importCCS:
         if group is None:
             group = channelbag.groups.new(name=group_name)
 
+        interpVal = _INTERP_ENUM.get(interpolation, 1)
+        interpArray = [interpVal] * len(values)
+
         for i in range(values_count):
             fc = fcurves.new(data_path=data_path, index=i)
             fc.group = group
@@ -2548,16 +2547,18 @@ class importCCS:
                 'co',
                 [x for co in map(lambda f, v: (f, v[i]), values.keys(), values.values()) for x in co]
             )
-            for kp in fc.keyframe_points:
-                kp.interpolation = interpolation
+            #for kp in fc.keyframe_points:
+            #    kp.interpolation = interpolation
+            fc.keyframe_points.foreach_set('interpolation', interpArray)
+
 
             fc.update()
 
-        # Set interpolation for all keyframes except the last
-        for fc in fcurves:
-            if len(fc.keyframe_points) > 1:
-                for kp in fc.keyframe_points[:-1]:
-                    kp.interpolation = interpolation
+        # # Set interpolation for all keyframes except the last
+        # for fc in fcurves:
+        #     if len(fc.keyframe_points) > 1:
+        #         for kp in fc.keyframe_points[:-1]:
+        #             kp.interpolation = interpolation
 
     def insertMaterialFrames(self, channelbag, group_name, data_path, values, index):
         if not len(values):
@@ -2608,12 +2609,14 @@ class importCCS:
                 continue
         
         return slot_names if slot_names else [blender_mat.name]  # fallback
+ 
     def getOrCreateChannelbag(self, action, slot):
         """Always returns a valid channelbag for the given slot."""
         channelbag = action.layers[0].strips[0].channelbag(slot)
         if channelbag is None:
             channelbag = action.layers[0].strips[0].channelbags.new(slot)
         return channelbag
-def menu_func_import(self, context):
+    
+def menu_func_import(self, context: bpy.types.Context):
     self.layout.operator(CCS_IMPORTER_OT_IMPORT.bl_idname,
                         text='CyberConnect Streaming File (.ccs)')

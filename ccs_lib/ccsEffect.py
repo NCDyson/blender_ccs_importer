@@ -1,8 +1,34 @@
 from .utils.PyBinaryReader.binary_reader import *
 from .Eff import makeEffect, makeMaterial
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsEffect(BrStruct):
+    name: str
+    type: str
+    path: str
+    textureIndex: int
+    texture: 'ccsTexture'
+    object: 'ccsObject'
+    AnmObject: 'ccsExternalObject'
+    parent: 'ccsObject'
+    model: 'ccsModel'
+    material: 'ccsMaterial'
+    clump: 'ccsClump'
+    frameCount: int
+    matFlags1: int
+    matFlags2: int
+    unk0: int
+    unk1: int
+    vOffset_Left: float
+    vOffset_Bottem: float
+    vOffset_Right: float
+    vOffset_Top: float
+    scaledX: float
+    scaledY: float
+    frameInfo: list['EffectFrame']
 
     def __init__(self):
         self.name = ""
@@ -17,7 +43,7 @@ class ccsEffect(BrStruct):
         self.clump = None
         self.frameCount = 0
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]

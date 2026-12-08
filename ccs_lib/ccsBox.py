@@ -1,7 +1,15 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsBox(BrStruct):
+    name: str
+    type: str
+    path: str
+    min: list[float]
+    max: list[float]
     def  __init__(self):
         self.name = ''
         self.type = "BoundingBox"
@@ -9,7 +17,7 @@ class ccsBox(BrStruct):
         self.min = [0,0,0]
         self.max = [0,0,0]
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()  
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]

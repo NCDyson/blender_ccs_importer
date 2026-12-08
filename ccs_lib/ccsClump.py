@@ -1,6 +1,18 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from .ccs import *
+    from .ccs import ccsIndex
 
 class ccsClump(BrStruct):
+    name: str
+    type: str
+    path: str
+    bones: dict[int, 'Bone']
+    dynamics: 'object'
+
     def __init__(self):
         self.name = ""
         self.type = "Clump"
@@ -8,7 +20,7 @@ class ccsClump(BrStruct):
         self.bones = {}
         self.dynamics = None
     
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -24,7 +36,7 @@ class ccsClump(BrStruct):
             self.bones = {i: Bone() for i in self.boneIndices}
 
 
-    def __br_write__(self, br: BinaryReader, version):
+    def __br_write__(self, br: BinaryReader, version: int):
         br.write_uint32(self.index)
         br.write_uint32(self.boneCount)
 
@@ -49,6 +61,14 @@ class ccsClump(BrStruct):
 
 
 class Bone(BrStruct):
+    name: str
+    object: 'object'
+    parent: 'object'
+    pos: tuple[float, float, float]
+    rot: tuple[float, float, float]
+    scale: tuple[float, float, float]
+    matrix: list[tuple[float, float, float, float]]
+    clump: ccsClump
     def __init__(self):
         self.name = ""
         self.object = None

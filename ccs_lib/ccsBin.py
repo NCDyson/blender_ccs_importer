@@ -1,6 +1,9 @@
 from .utils.PyBinaryReader.binary_reader import *
 from enum import Enum
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsBinary(BrStruct):
 
@@ -9,7 +12,7 @@ class ccsBinary(BrStruct):
         self.type = 'Binary'
         self.path = ''
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: ccsIndex, version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]

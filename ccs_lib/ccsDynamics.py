@@ -1,7 +1,18 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsDynamics(BrStruct):
+    name: str
+    type: str
+    path: str
+    clumpIndex: int
+    springBonesCount: int
+    springBones: list['springBone']
+    collisionsCount: int
+    collisions: list['collision']
 
     def __init__(self):
         self.name = ""
@@ -10,7 +21,7 @@ class ccsDynamics(BrStruct):
         self.springBones = []
         self.collisions = []
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.clumpIndex = br.read_uint32()
         self.index = f"{self.clumpIndex}_Dynamics"
         self.name = f"{indexTable.Names[self.clumpIndex][0]}_Dynamics"
@@ -46,6 +57,8 @@ class ccsDynamics(BrStruct):
 
 
 class springBone(BrStruct):
+    boneIndex: int
+    params: tuple[float]
 
     def __init__(self):
         self.boneIndex = 0
@@ -61,7 +74,11 @@ class springBone(BrStruct):
 
 
 class collision(BrStruct):
-
+    boneIndex: int
+    position: tuple[float]
+    rotation: tuple[float]
+    scale: tuple[float]
+    
     def __init__(self):
         self.boneIndex = 0
         self.position = (0,0,0)

@@ -1,8 +1,20 @@
 from .utils.PyBinaryReader.binary_reader import *
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from .ccs import *
+    
 
 class ccsParticleAnmCtrl(BrStruct):
+    name: str
+    type: str
+    path: str
+    animation: None
+    ctrlCount: int
+    partGeneratorCtrl: list['ccPartGeneratorCtrl']
+
+    animationIndex: int
     def __init__(self):
         self.name = ""
         self.type = "ParticleAnmCtrl"
@@ -11,7 +23,7 @@ class ccsParticleAnmCtrl(BrStruct):
         self.ctrlCount = 0
         self.partGeneratorCtrl = []
 
-    def __br_read__(self, br: BinaryReader, indexTable, version):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version: int):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -57,6 +69,21 @@ class ccsParticleAnmCtrl(BrStruct):
 
 class ccPartGeneratorCtrl(BrStruct):
 #class generatorController(BrStruct):
+    generator: None
+    object: None
+    extraObject: None
+    frameCount: int
+    frames: list
+    ctrlBytes: list
+    busyFlags: dict
+    floats: dict
+    strings: list
+
+    partGeneratorIndex: int
+    objectIndex: int
+    extraIndex: int
+    unk2: int
+    
     def __init__(self):
         self.generator = None
         self.object = None
@@ -152,7 +179,7 @@ class ccPartGeneratorCtrl(BrStruct):
             print(f' extraObject index ture: name {self.extraObject.name}, type {self.extraObject.type}')
             
 
-def getBusy(self, current_frame, ctrlFlag):
+def getBusy(self, current_frame: int, ctrlFlag: int):
             #self.busyFlags[frame] = ctrlFlag
             if ctrlFlag == 1:
                 self.busyFlags[current_frame] = 1

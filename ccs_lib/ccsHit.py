@@ -1,6 +1,21 @@
 from .utils.PyBinaryReader.binary_reader import *
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ccsHit(BrStruct):
+    index: int
+    name: str
+    type: str
+    path: str
+    hitMeshes: list['hitMesh']
+    modelIndex: int
+    modelName: str
+    modelPath: str
+    hitMeshCount: int
+    totalVertexCount: int
+
     def __init__(self):
         self.index = 0
         self.name = ''
@@ -39,6 +54,11 @@ class ccsHit(BrStruct):
 
 
 class hitMesh(BrStruct):
+    vertexCount: int
+    hitParams: int
+    verticesSet1: list['hitVertex']
+    verticesSet2: list['hitVertex']
+
     def __br_read__(self, br: BinaryReader):
         self.vertexCount = br.read_uint32()
         self.hitParams = br.read_uint32()
@@ -61,6 +81,10 @@ class hitMesh(BrStruct):
 
 
 class hitVertex(BrStruct):
+    x: float
+    y: float
+    z: float
+    
     def __br_read__(self, br: BinaryReader):
         self.X = br.read_float32() * 0.01
         self.Y = br.read_float32() * 0.01

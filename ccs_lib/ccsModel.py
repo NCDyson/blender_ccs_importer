@@ -1,6 +1,11 @@
 from enum import IntFlag
 from .utils.PyBinaryReader.binary_reader import *
 import numpy as np
+from numpy.typing import NDArray
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:
+    from .ccs import *
 
 class ModelTypes(IntFlag):
     Rigid1 = 0
@@ -9,8 +14,28 @@ class ModelTypes(IntFlag):
     Deformable = 4
     ShadowMesh = 8
 
+class VertexArrays(TypedDict):
+    positions: NDArray[np.floating]             # (V, 4, 3) slot0 filled
+    normals: NDArray[np.floating]               # (V, 4, 3) slot0 filled
+    boneIds: NDArray[np.integer]                # (V, 4) slot0=parentIndex
+    weights: NDArray[np.floating]               # (V, 4) slot0=1
+    triangleFlags: NDArray[np.integer]          # (V,)
+    color: NDArray[np.uint8] | None             # (V, 4) uint8 or None
+    UV: NDArray[np.float32] | None              # (V, 2)
+    tangents: NDArray[np.floating] | None       # (V, 4, 3) or None
+    tangent_sign: NDArray[np.floating] | None   # (V, 4) or None
+    bitangents: NDArray[np.floating] | None     # (V, 4, 3) or None
+    bitangent_sign: NDArray[np.floating] | None # (V, 4) or None
 
 class RigidMesh(BrStruct):
+    parentIndex: int
+    materialIndex: int
+    material: 'ccsMaterial'
+    vertexCount: int
+    unk: int
+    parent: None
+    vertices: VertexArrays
+
     def __init__(self):
         self.parentIndex = 0
         self.materialIndex = 0
@@ -197,6 +222,11 @@ class RigidMesh(BrStruct):
         
 
 class ShadowMesh(BrStruct):
+    vertexCount: int
+    trianglesCount: int
+    vertices: NDArray[np.floating] # (V, 3)
+    triangles: NDArray[np.integer] # (V, 3)
+
     def __init__(self):
         self.vertexCount = 0
         self.trianglesCount = 0
@@ -242,12 +272,19 @@ class ShadowMesh(BrStruct):
     
 
 class DeformableMesh(BrStruct):
+    materialIndex: int
+    material: 'ccsMaterial'
+    vertexCount: int
+    deformableVerticesCount: int
+    vertices: VertexArrays
+
     def __init__(self):
         self.materialIndex = 0
         self.material = None
         self.vertexCount = 0
         self.deformableVerticesCount = 0
         self.vertices = []
+
     def __br_read__(self, br: BinaryReader, vertexScale=256, version = 0x100, tanBinFlag = 0):
         self.materialIndex = br.read_uint32()
         self.vertexCount = br.read_uint32() #This is the number of vertices that are actually used
@@ -689,6 +726,22 @@ class DeformableMesh(BrStruct):
 
 
 class triListMesh(BrStruct):
+    materialIndex: int
+    material: 'ccsMaterial'
+    vertexCount: int
+    unk: int
+    vertices: list['DeformableVertex']
+    clumpIndex: int
+
+    sectionCount: int
+    normals: list[tuple[float, float, float]]
+    uvs: list[tuple[float, float]]
+    colors: list
+    triangleFlags: list[int]
+    vertexWeights: list
+    boneIDs: list
+    triangleIndices: list[int]
+
     def __init__(self):
         self.materialIndex = 0
         self.material = None
@@ -787,6 +840,31 @@ class triListMesh(BrStruct):
 
 
 class ccsModel(BrStruct):
+    index: int
+    name: str
+    path: str
+    type: str
+    clump: 'ccsClump'
+    parentBone: 'ccsObject'
+    vertexScale: float
+    modelType: int
+    modelFlags: int
+    meshCount: int
+    sourceFactor: int
+    boundingBox: 'ccsBox'
+    matFlags1: int
+    matFlags2: int
+    unkFlags: int
+    lookupListCount: int
+    extraFlags: int
+    tangentBinormalsFlag: int
+
+    outlineColor: list[int]
+    outlineWidth: float
+    lookupList: list[int]
+    meshes: list['DeformableMesh | ShadowMesh | RigidMesh']
+
+
     def __init__(self):
         self.index = 0
         self.name = ""
@@ -801,7 +879,7 @@ class ccsModel(BrStruct):
         self.sourceFactor = 0
         self.boundingBox = None
 
-    def __br_read__(self, br: BinaryReader, indexTable, version=0x110):
+    def __br_read__(self, br: BinaryReader, indexTable: 'ccsIndex', version=0x110):
         self.index = br.read_uint32()
         self.name = indexTable.Names[self.index][0]
         self.path = indexTable.Names[self.index][1]
@@ -914,6 +992,12 @@ class ccsModel(BrStruct):
 
 
 class Vertex(BrStruct):
+    position: tuple[float, float, float]
+    normal: tuple[float, float, float]
+    color: tuple[int, int, int, int]
+    UV: tuple[float, float]
+    triangleFlags: int
+
     def __init__(self, p=(0,0,0), n=(0,0,0), c=(255,255,255,255), uv=(0,0), scale = 256, flag=0):
         scale = ((scale / 256)  / 16) * 0.01
 
@@ -929,7 +1013,17 @@ class Vertex(BrStruct):
         self.triangleFlags = flag
 
 
-class DeformableVertex:    
+class DeformableVertex:
+    positions: list[tuple[float, float, float]]
+    normals: list[tuple[float, float, float]]
+    tangents: list[tuple[float, float, float]]
+    bitangents: list[tuple[float, float, float]]
+    weights: list[float]
+    UV: list[float]
+    boneIDs: list[int]
+    triangleFlags: int
+    multiWeight: bool
+
     def __init__(self):
         self.positions = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
         self.normals = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
@@ -943,92 +1037,92 @@ class DeformableVertex:
 
 
 
-def get_position(self, v, slot=0):
+def get_position(self, v: int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["positions"][v]
     else:
         return self.vertices[v].positions
     
-def get_positions(self, v, slot=0):
+def get_positions(self, v:int , slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["positions"][v][slot]
     else:
         return self.vertices[v].positions[slot]
 
 
-def get_normal(self, v, slot=0):
+def get_normal(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["normals"][v]
     else:
         return self.vertices[v].normals
 
-def get_normals(self, v, slot=0):
+def get_normals(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["normals"][v][slot]
     else:
         return self.vertices[v].normals[slot]
 
 
-def get_tangent(self, v, slot=0):
+def get_tangent(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["tangents"][v]
     else:
         return self.vertices[v].tangents
 
-def get_tangents(self, v, slot=0):
+def get_tangents(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["tangents"][v][slot]
     else:
         return self.vertices[v].tangents[slot]
     
 
-def get_bitangent(self, v, slot=0):
+def get_bitangent(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["bitangents"][v]
     else:
         return self.vertices[v].bitangents
     
-def get_bitangents(self, v, slot=0):
+def get_bitangents(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["bitangents"][v][slot]
     else:
         return self.vertices[v].bitangents[slot]
     
 
-def get_triangleFlag(self, v):
+def get_triangleFlag(self, v: int):
     if isinstance(self.vertices, dict):
         return self.vertices["triangleFlags"][v]
     else:
         return self.vertices[v].triangleFlags
 
-def get_UV(self, v):
+def get_UV(self, v: int):
     if isinstance(self.vertices, dict):
         return self.vertices["UV"][v]
     else:
         return self.vertices[v].UV
 
 
-def get_weight(self, v, slot=0):
+def get_weight(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["weights"][v][slot]
     else:
         return self.vertices[v].weights[slot]
 
-def get_weights(self, v):
+def get_weights(self, v:int):
     if isinstance(self.vertices, dict):
         return self.vertices["weights"][v]
     else:
         return self.vertices[v].weights
 
 
-def get_boneID(self, v, slot=0):
+def get_boneID(self, v:int, slot:int=0):
     if isinstance(self.vertices, dict):
         return self.vertices["boneIDs"][v][slot]
     else:
         return self.vertices[v].boneIDs[slot]
 
 
-def get_color(self, v):
+def get_color(self, v:int):
     if isinstance(self.vertices, dict):
         return self.vertices["color"][v]
     else:
